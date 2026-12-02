@@ -1,6 +1,7 @@
-use crate::store::{Store, Task, Tasks};
+use crate::store::{Store, Tasks};
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
+use serde::Serialize;
 use std::path::PathBuf;
 
 /// Hierarchical todo list. Run without a command to open the TUI.
@@ -13,6 +14,10 @@ pub struct Cli {
     /// Task file [default: ~/.ampfive/main.jsonl]
     #[arg(long, global = true, env = "AMPFIVE_FILE")]
     pub file: Option<PathBuf>,
+
+    /// Print a JSON array of the listed or changed tasks instead of text
+    #[arg(long, global = true)]
+    pub json: bool,
 
     #[command(subcommand)]
     pub command: Option<Command>,
@@ -65,64 +70,103 @@ pub enum Command {
     },
 }
 
-pub fn run(store: &Store, command: Command) -> Result<()> {
-    match command {
+pub fn run(store: &Store, command: Command, json: bool) -> Result<()> {
+    let rows = match command {
         Command::Ls { path, recursive } => {
             let tasks = store.load()?;
             let parent = tasks.resolve(path.as_deref().unwrap_or("/"))?;
             let mut rows = Vec::new();
             collect(&tasks, parent.as_deref(), recursive, 0, &mut rows);
-            print!("{}", format_rows(&tasks, &rows));
+            rows
         }
-        Command::Add { parent, title } => {
-            let out = store.update(|t| {
-                let parent = t.resolve(parent.as_deref().unwrap_or("/"))?;
-                let id = t.add(parent.as_deref(), &title)?;
-                Ok(format_rows(t, &[(id, 0)]))
-            })?;
-            print!("{out}");
-        }
+        Command::Add { parent, title } => store.update(|t| {
+            let parent = t.resolve(parent.as_deref().unwrap_or("/"))?;
+            let id = t.add(parent.as_deref(), &title)?;
+            Ok(vec![Row::new(t, &id, 0)])
+        })?,
         Command::Done { paths } => set_completed(store, &paths, true)?,
         Command::Undone { paths } => set_completed(store, &paths, false)?,
-        Command::Edit { path, title } => print!(
-            "{}",
-            store.update(|t| {
-                let id = resolve_task(t, &path)?;
-                t.set_title(&id, &title)?;
-                Ok(format_rows(t, &[(id, 0)]))
-            })?
-        ),
-        Command::Rm { path, force } => println!(
-            "{}",
-            store.update(|t| {
+        Command::Edit { path, title } => store.update(|t| {
+            let id = resolve_task(t, &path)?;
+            t.set_title(&id, &title)?;
+            Ok(vec![Row::new(t, &id, 0)])
+        })?,
+        Command::Rm { path, force } => {
+            let (removed, n) = store.update(|t| {
                 let id = resolve_task(t, &path)?;
                 let n = t.descendant_count(&id);
                 if n > 0 && !force {
                     bail!("{path} has {n} subtasks, use --force to delete them too");
                 }
-                let removed = t.cut(&id)?;
+                let removed = Row::new(t, &id, 0);
+                t.cut(&id)?;
+                Ok((removed, n))
+            })?;
+            if !json {
                 let extra = if n > 0 {
                     format!(" (and {n} subtasks)")
                 } else {
                     String::new()
                 };
-                Ok(format!("deleted {path} {}{extra}", removed[0].title))
-            })?
-        ),
-        Command::Mv { path, parent, at } => print!(
-            "{}",
-            store.update(|t| {
-                if at == Some(0) {
-                    bail!("--at counts from 1");
-                }
-                let id = resolve_task(t, &path)?;
-                let parent = t.resolve(&parent)?;
-                t.move_to(&id, parent.as_deref(), at.map(|n| n - 1))?;
-                Ok(format_rows(t, &[(id, 0)]))
-            })?
-        ),
+                println!("deleted {} {}{extra}", removed.path, removed.title);
+                return Ok(());
+            }
+            vec![removed]
+        }
+        Command::Mv { path, parent, at } => store.update(|t| {
+            if at == Some(0) {
+                bail!("--at counts from 1");
+            }
+            let id = resolve_task(t, &path)?;
+            let parent = t.resolve(&parent)?;
+            t.move_to(&id, parent.as_deref(), at.map(|n| n - 1))?;
+            Ok(vec![Row::new(t, &id, 0)])
+        })?,
+    };
+    if json {
+        println!("{}", serde_json::to_string(&rows)?);
+    } else {
+        print!("{}", format_rows(&rows));
     }
     Ok(())
+}
+
+/// A task as printed, as text line or JSON object.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Row {
+    path: String,
+    id: String,
+    title: String,
+    completed: bool,
+    subtasks: usize,
+    subtasks_done: usize,
+    #[serde(skip)]
+    depth: usize,
+    /// Completion of each direct subtask, for the text output's boxes.
+    #[serde(skip)]
+    subtask_states: Vec<bool>,
+}
+
+impl Row {
+    fn new(tasks: &Tasks, id: &str, depth: usize) -> Self {
+        let task = tasks.get(id).expect("row ids exist");
+        let subtask_states: Vec<bool> = tasks
+            .children(Some(id))
+            .iter()
+            .map(|c| c.completed)
+            .collect();
+        Self {
+            path: tasks.path_of(id),
+            id: task.id.clone(),
+            title: task.title.clone(),
+            completed: task.completed,
+            subtasks: subtask_states.len(),
+            subtasks_done: subtask_states.iter().filter(|done| **done).count(),
+            depth,
+            subtask_states,
+        }
+    }
 }
 
 fn resolve_task(tasks: &Tasks, path: &str) -> Result<String> {
@@ -132,8 +176,8 @@ fn resolve_task(tasks: &Tasks, path: &str) -> Result<String> {
     }
 }
 
-fn set_completed(store: &Store, paths: &[String], completed: bool) -> Result<()> {
-    let out = store.update(|t| {
+fn set_completed(store: &Store, paths: &[String], completed: bool) -> Result<Vec<Row>> {
+    store.update(|t| {
         // Resolve all first: a typo in the last path must not apply the others.
         let ids = paths
             .iter()
@@ -142,13 +186,8 @@ fn set_completed(store: &Store, paths: &[String], completed: bool) -> Result<()>
         for id in &ids {
             t.set_completed(id, completed)?;
         }
-        Ok(format_rows(
-            t,
-            &ids.into_iter().map(|id| (id, 0)).collect::<Vec<_>>(),
-        ))
-    })?;
-    print!("{out}");
-    Ok(())
+        Ok(ids.iter().map(|id| Row::new(t, id, 0)).collect())
+    })
 }
 
 fn collect(
@@ -156,10 +195,10 @@ fn collect(
     parent: Option<&str>,
     recursive: bool,
     depth: usize,
-    rows: &mut Vec<(String, usize)>,
+    rows: &mut Vec<Row>,
 ) {
     for child in tasks.children(parent) {
-        rows.push((child.id.clone(), depth));
+        rows.push(Row::new(tasks, &child.id, depth));
         if recursive {
             collect(tasks, Some(&child.id), true, depth + 1, rows);
         }
@@ -167,36 +206,33 @@ fn collect(
 }
 
 /// One line per task: `path  [x] title  ▣▣□ 2/3`, title indented by depth.
-fn format_rows(tasks: &Tasks, rows: &[(String, usize)]) -> String {
+fn format_rows(rows: &[Row]) -> String {
+    let width = rows.iter().map(|r| r.path.len()).max().unwrap_or(0);
     let mut out = String::new();
-    let paths: Vec<String> = rows.iter().map(|(id, _)| tasks.path_of(id)).collect();
-    let width = paths.iter().map(String::len).max().unwrap_or(0);
-    for ((id, depth), path) in rows.iter().zip(&paths) {
-        let task = tasks.get(id).expect("row ids exist");
-        let indent = "  ".repeat(*depth);
-        let check = if task.completed { "[x]" } else { "[ ]" };
-        let progress = progress(&tasks.children(Some(id)));
-        out += &format!("{path:<width$}  {indent}{check} {}{progress}\n", task.title);
+    for row in rows {
+        let indent = "  ".repeat(row.depth);
+        let check = if row.completed { "[x]" } else { "[ ]" };
+        let progress = progress(row);
+        out += &format!(
+            "{:<width$}  {indent}{check} {}{progress}\n",
+            row.path, row.title
+        );
     }
     out
 }
 
 /// `  ▣▣□ 2/3` for a task with subtasks, empty otherwise.
-fn progress(children: &[&Task]) -> String {
-    if children.is_empty() {
+fn progress(row: &Row) -> String {
+    if row.subtasks == 0 {
         return String::new();
     }
     const MAX_BOXES: usize = 10;
-    let done = children.iter().filter(|c| c.completed).count();
-    let boxes: String = children
+    let boxes: String = row
+        .subtask_states
         .iter()
         .take(MAX_BOXES)
-        .map(|c| if c.completed { '▣' } else { '□' })
+        .map(|done| if *done { '▣' } else { '□' })
         .collect();
-    let more = if children.len() > MAX_BOXES {
-        "…"
-    } else {
-        ""
-    };
-    format!("  {boxes}{more} {done}/{}", children.len())
+    let more = if row.subtasks > MAX_BOXES { "…" } else { "" };
+    format!("  {boxes}{more} {}/{}", row.subtasks_done, row.subtasks)
 }

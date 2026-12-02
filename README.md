@@ -40,6 +40,16 @@ ampfive mv PATH PARENT [--at N]
 
 Paths shift when tasks are added, removed or moved, so run `ls` again after changing things.
 
+`--json` prints the listed or changed tasks (for `rm`: the deleted one, with its old path) as a JSON array instead:
+
+```sh
+$ ampfive ls --json
+[{"path":"1","id":"aaac…","title":"Work","completed":false,"subtasks":2,"subtasksDone":1}]
+$ ampfive ls -r --json | jq -r '.[] | select(.completed | not) | .path'
+```
+
+Errors stay plain text on stderr, with a non-zero exit code.
+
 ## Storage
 
 `~/.ampfive/main.jsonl` (override with `--file` or `AMPFIVE_FILE`): one task per line, `{"id","title","completed","parentId"}`, written in outline order. Order among siblings = line order. Safe to edit by hand: tasks whose parent is missing show up at the top level.

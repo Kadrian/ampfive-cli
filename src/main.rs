@@ -12,7 +12,8 @@ fn main() -> anyhow::Result<()> {
     };
     let store = store::Store::new(path);
     match cli.command {
-        Some(command) => cli::run(&store, command),
+        Some(command) => cli::run(&store, command, cli.json),
+        None if cli.json => anyhow::bail!("--json needs a command, e.g. `ampfive ls --json`"),
         None => tui::run(store),
     }
 }
