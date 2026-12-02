@@ -1,0 +1,47 @@
+# ampfive-cli
+
+Terminal version of ampfive: a TUI plus a CLI, one binary, Rust + ratatui. Independent of the webapp's data.
+
+```sh
+cargo install --path .   # installs `ampfive` into ~/.cargo/bin
+ampfive                  # TUI
+ampfive --help           # CLI
+```
+
+## TUI
+
+One level at a time, like the webapp. Same keys, rotated for a vertical list:
+
+| Key | Action |
+|---|---|
+| `j` `↓` / `k` `↑` | select next / previous |
+| `l` `→` `Enter` / `h` `←` | open (show subtasks) / back to parent |
+| `a` | add tasks (Enter adds and keeps the input open, Esc stops) |
+| `e` | edit title |
+| `Space` | toggle done |
+| `x` `Delete` | cut (asks first if it has subtasks) |
+| `p` | paste last cut task below the selection |
+| `?` / `q` | help / quit |
+
+The cut stack lives in memory, like in the webapp: anything still cut when you quit is gone.
+
+## CLI
+
+Tasks are addressed by index path as shown by `ls`: `2.1` is the first subtask of the second top-level task, `/` is the top level.
+
+```sh
+ampfive ls [PATH] [-r]          # one level, -r for the whole subtree
+ampfive add [PARENT] TITLE
+ampfive done PATH...  /  undone PATH...
+ampfive edit PATH TITLE
+ampfive rm PATH [-f]            # -f needed if it has subtasks
+ampfive mv PATH PARENT [--at N]
+```
+
+Paths shift when tasks are added, removed or moved, so run `ls` again after changing things.
+
+## Storage
+
+`~/.ampfive/main.jsonl` (override with `--file` or `AMPFIVE_FILE`): one task per line, `{"id","title","completed","parentId"}`, written in outline order. Order among siblings = line order. Safe to edit by hand: tasks whose parent is missing show up at the top level.
+
+Every write takes `main.jsonl.lock`, re-reads the file, applies the change and swaps in the new file atomically, so the CLI and an open TUI never overwrite each other. The TUI checks the file every 500 ms and picks up outside changes.
