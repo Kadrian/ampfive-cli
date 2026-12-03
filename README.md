@@ -55,7 +55,7 @@ Paths shift when tasks are added, removed or moved, so run `ls` again after chan
 
 ```sh
 $ ampfive ls --json
-[{"path":"1","id":"aaac…","title":"Work","completed":false,"subtasks":2,"subtasksDone":1}]
+[{"path":"1","id":"be3865c6-534f-4365-bbae-8b7b1d4c644c","title":"Work","completed":false,"subtasks":2,"subtasksDone":1}]
 $ ampfive ls -r --json | jq -r '.[] | select(.completed | not) | .path'
 ```
 
@@ -78,8 +78,9 @@ ampfive import tasks-backup-2026-12-03.json --replace
 All tasks live in one file, `~/.ampfive/main.jsonl`, one task per line:
 
 ```json
-{"id":"7f3c…","title":"Work","completed":false,"parentId":null}
-{"id":"b21e…","title":"Write report","completed":true,"parentId":"7f3c…"}
+{"id":"be3865c6-534f-4365-bbae-8b7b1d4c644c","title":"Work","completed":false,"parentId":null}
+{"id":"664fe79e-ec10-4221-85f7-99bbdfc9adda","title":"Write report","completed":true,"parentId":"be3865c6-534f-4365-bbae-8b7b1d4c644c"}
+{"id":"d2379aec-bbd4-4455-9c5c-770b745ccf35","title":"Plan sprint","completed":false,"parentId":"be3865c6-534f-4365-bbae-8b7b1d4c644c"}
 ```
 
 A task is followed by its subtasks. Siblings are ordered the way their lines are, so there is no position field.
