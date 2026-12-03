@@ -3,7 +3,7 @@
 Terminal version of [ampfive](https://ampfive.com), the hierarchical todo app: a TUI plus a CLI, one binary, Rust + ratatui. Independent of the webapp's data.
 
 ```sh
-brew install kadrian/tap/ampfive                             # macOS
+brew install kadrian/tap/ampfive                             # macOS on Apple Silicon
 cargo install --git https://github.com/Kadrian/ampfive-cli   # anywhere, needs Rust 1.89+
 
 ampfive                  # TUI

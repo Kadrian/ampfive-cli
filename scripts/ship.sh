@@ -1,16 +1,18 @@
 #!/bin/bash
 
-# Releases the version in Cargo.toml: universal macOS binary -> GitHub release
-# -> Homebrew formula in the tap. `--dry-run` stops before anything is pushed.
+# Releases the version in Cargo.toml: macOS binary (Apple Silicon) -> GitHub
+# release -> Homebrew formula in the tap. `--dry-run` stops before anything
+# is pushed.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 repo=Kadrian/ampfive-cli
 tap=Kadrian/homebrew-tap
+target=aarch64-apple-darwin
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 tag="v$version"
-tarball="ampfive-$version-macos.tar.gz"
+tarball="ampfive-$version-macos-arm64.tar.gz"
 out=$(mktemp -d)
 dry_run=${1:-}
 
@@ -23,17 +25,11 @@ if [ "$dry_run" != "--dry-run" ]; then
 fi
 
 cargo test --locked
-targets=(aarch64-apple-darwin x86_64-apple-darwin)
-rustup target add "${targets[@]}"
-for target in "${targets[@]}"; do
-  # The remap keeps the home directory, and with it the user name, out of
-  # the paths rustc bakes into the binary.
-  CARGO_TARGET_DIR=target RUSTFLAGS="--remap-path-prefix=$HOME=~" \
-    cargo build --release --locked --target "$target"
-done
-lipo -create -output "$out/ampfive" target/*-apple-darwin/release/ampfive
-codesign --force --sign - "$out/ampfive"
-cp LICENSE "$out/"
+# The remap keeps the home directory, and with it the user name, out of the
+# paths rustc bakes into the binary.
+CARGO_TARGET_DIR=target RUSTFLAGS="--remap-path-prefix=$HOME=~" \
+  cargo build --release --locked --target "$target"
+cp "target/$target/release/ampfive" LICENSE "$out/"
 tar -czf "$out/$tarball" -C "$out" ampfive LICENSE
 
 cat > "$out/ampfive.rb" <<EOF
@@ -45,6 +41,7 @@ class Ampfive < Formula
   sha256 "$(shasum -a 256 "$out/$tarball" | cut -d' ' -f1)"
   license "MIT"
 
+  depends_on arch: :arm64
   depends_on :macos
 
   def install
