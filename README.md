@@ -1,9 +1,11 @@
 # ampfive-cli
 
-Terminal version of ampfive: a TUI plus a CLI, one binary, Rust + ratatui. Independent of the webapp's data.
+Terminal version of [ampfive](https://ampfive.com), the hierarchical todo app: a TUI plus a CLI, one binary, Rust + ratatui. Independent of the webapp's data.
 
 ```sh
-cargo install --path .   # installs `ampfive` into ~/.cargo/bin
+brew install kadrian/tap/ampfive                             # macOS
+cargo install --git https://github.com/Kadrian/ampfive-cli   # anywhere, needs Rust 1.89+
+
 ampfive                  # TUI
 ampfive --help           # CLI
 ```
