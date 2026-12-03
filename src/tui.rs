@@ -66,9 +66,15 @@ struct App {
 
 impl App {
     fn run(&mut self, terminal: &mut DefaultTerminal) -> Result<()> {
+        let mut redraw = true;
         while !self.quit {
-            terminal.draw(|f| self.render(f))?;
-            if event::poll(Duration::from_millis(500))?
+            if redraw {
+                terminal.draw(|f| self.render(f))?;
+            }
+            // Any event can change what is shown (a key, a resize), an idle
+            // tick cannot: it only looks at the file's mtime.
+            redraw = event::poll(Duration::from_millis(500))?;
+            if redraw
                 && let Event::Key(key) = event::read()?
                 && key.kind == KeyEventKind::Press
             {
@@ -77,6 +83,7 @@ impl App {
             }
             if self.store.modified() != self.seen {
                 self.reload(self.selected_id());
+                redraw = true;
             }
         }
         Ok(())
