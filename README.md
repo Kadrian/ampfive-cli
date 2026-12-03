@@ -75,9 +75,27 @@ ampfive import tasks-backup-2026-12-03.json --replace
 
 ## Storage
 
-`~/.ampfive/main.jsonl` (override with `--file` or `AMPFIVE_FILE`): one task per line, `{"id","title","completed","parentId"}`, written in outline order. Order among siblings = line order. Safe to edit by hand: tasks whose parent is missing show up at the top level.
+All tasks live in one file, `~/.ampfive/main.jsonl`, one task per line:
 
-Every write takes `main.jsonl.lock`, re-reads the file, applies the change and swaps in the new file atomically, so the CLI and an open TUI never overwrite each other. The TUI checks the file every 500 ms and picks up outside changes.
+```json
+{"id":"7f3c…","title":"Work","completed":false,"parentId":null}
+{"id":"b21e…","title":"Write report","completed":true,"parentId":"7f3c…"}
+```
+
+A task is followed by its subtasks. Siblings are ordered the way their lines are, so there is no position field.
+
+### Editing by hand
+
+The file is safe to edit in a text editor:
+
+- For a new line, `id` and `title` are enough. The id can be any text that is not used yet.
+- Lines can be in any order; the next change made through ampfive puts every task back in front of its subtasks.
+- A task whose parent does not exist shows up at the top level instead of getting lost.
+- An invalid line or a duplicate id stops ampfive with the file name and line number.
+
+### Concurrent changes
+
+Every write takes `main.jsonl.lock`, re-reads the file, applies the change and swaps in the new file atomically, so the CLI and an open TUI never overwrite each other. The TUI checks the file every 500 ms and picks up changes made elsewhere.
 
 ### Using another file
 
