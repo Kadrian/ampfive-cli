@@ -19,7 +19,8 @@ struct WebTask {
 }
 
 /// Reads a webapp export. Subtasks come in the order of their parent's
-/// `children` list, top-level tasks in the order of the file.
+/// `children` list, top-level tasks in the order of the file. The tasks get
+/// new ids, the webapp's long ones stay behind.
 pub fn parse_web_export(json: &str) -> Result<Tasks> {
     let web: Vec<WebTask> = serde_json::from_str(json)
         .context("not an ampfive web export (expected a JSON array of tasks)")?;
@@ -58,19 +59,25 @@ pub fn parse_web_export(json: &str) -> Result<Tasks> {
             }
         })
         .collect();
-    Ok(Tasks::new(tasks))
+    Ok(Tasks::new(tasks).with_new_ids())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Titles of the subtasks of the task titled `parent`.
     fn titles(tasks: &Tasks, parent: Option<&str>) -> Vec<String> {
+        let parent = parent.map(|title| &by_title(tasks, title).id);
         tasks
-            .children(parent)
+            .children(parent.map(String::as_str))
             .iter()
             .map(|t| t.title.clone())
             .collect()
+    }
+
+    fn by_title<'a>(tasks: &'a Tasks, title: &str) -> &'a crate::store::Task {
+        tasks.iter().find(|t| t.title == title).expect("title")
     }
 
     #[test]
@@ -88,9 +95,27 @@ mod tests {
         )
         .unwrap();
         assert_eq!(titles(&tasks, None), ["Work", "Home"]);
-        assert_eq!(titles(&tasks, Some("w")), ["two", "one"]);
-        assert_eq!(titles(&tasks, Some("1")), ["one a"]);
-        assert!(tasks.get("1").unwrap().completed);
+        assert_eq!(titles(&tasks, Some("Work")), ["two", "one"]);
+        assert_eq!(titles(&tasks, Some("one")), ["one a"]);
+        assert!(by_title(&tasks, "one").completed);
+    }
+
+    #[test]
+    fn gives_new_short_ids() {
+        let tasks = parse_web_export(
+            r#"[
+              {"id":"0b9f6c1e-3c1a-4a6e-9a67-2f8d5f0f6f11","title":"a","parentId":null,
+               "children":["5d0c2a77-93b4-4f0e-8f35-0a4a4f1f7c22"]},
+              {"id":"5d0c2a77-93b4-4f0e-8f35-0a4a4f1f7c22","title":"b",
+               "parentId":"0b9f6c1e-3c1a-4a6e-9a67-2f8d5f0f6f11","children":[]}
+            ]"#,
+        )
+        .unwrap();
+        for t in tasks.iter() {
+            assert!(t.id.len() == 5 && t.id.chars().all(|c| c.is_ascii_hexdigit()));
+        }
+        assert_ne!(by_title(&tasks, "a").id, by_title(&tasks, "b").id);
+        assert_eq!(titles(&tasks, Some("a")), ["b"]);
     }
 
     #[test]
@@ -106,6 +131,7 @@ mod tests {
         .unwrap();
         assert_eq!(titles(&tasks, None), ["a", "orphan"]);
         assert_eq!(titles(&tasks, Some("a")), ["listed", "unlisted"]);
+        assert_eq!(tasks.iter().count(), 4);
     }
 
     #[test]

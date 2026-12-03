@@ -263,14 +263,10 @@ impl App {
             self.message = Some("nothing to paste".into());
             return;
         };
-        let (parent, after, id) = (
-            self.parent.clone(),
-            self.selected_id(),
-            subtree[0].id.clone(),
-        );
+        let (parent, after) = (self.parent.clone(), self.selected_id());
         if self.apply(move |t| {
-            t.paste(parent.as_deref(), after.as_deref(), subtree)?;
-            Ok(Some(id))
+            t.paste(parent.as_deref(), after.as_deref(), subtree)
+                .map(Some)
         }) {
             self.clipboard.pop();
         }

@@ -55,7 +55,7 @@ Paths shift when tasks are added, removed or moved, so run `ls` again after chan
 
 ```sh
 $ ampfive ls --json
-[{"path":"1","id":"be3865c6-534f-4365-bbae-8b7b1d4c644c","title":"Work","completed":false,"subtasks":2,"subtasksDone":1}]
+[{"path":"1","id":"d2410","title":"Work","completed":false,"subtasks":2,"subtasksDone":1}]
 $ ampfive ls -r --json | jq -r '.[] | select(.completed | not) | .path'
 ```
 
@@ -71,16 +71,16 @@ ampfive import tasks-backup-2026-12-03.json 2.1    # adds them under task 2.1
 ampfive import tasks-backup-2026-12-03.json --replace
 ```
 
-`--replace` drops all existing tasks first; there is no undo, so copy `main.jsonl` before if in doubt. Without it, importing the same export twice is refused instead of duplicating everything. There is no way back into the webapp.
+`--replace` drops all existing tasks first; there is no undo, so copy `main.jsonl` before if in doubt. Imported tasks get new ids, so importing the same export twice adds everything twice. There is no way back into the webapp.
 
 ## Storage
 
 All tasks live in one file, `~/.ampfive/main.jsonl`, one task per line:
 
 ```json
-{"id":"be3865c6-534f-4365-bbae-8b7b1d4c644c","title":"Work","completed":false,"parentId":null}
-{"id":"664fe79e-ec10-4221-85f7-99bbdfc9adda","title":"Write report","completed":true,"parentId":"be3865c6-534f-4365-bbae-8b7b1d4c644c"}
-{"id":"d2379aec-bbd4-4455-9c5c-770b745ccf35","title":"Plan sprint","completed":false,"parentId":"be3865c6-534f-4365-bbae-8b7b1d4c644c"}
+{"id":"d2410","title":"Work","completed":false,"parentId":null}
+{"id":"07577","title":"Write report","completed":true,"parentId":"d2410"}
+{"id":"7654e","title":"Plan sprint","completed":false,"parentId":"d2410"}
 ```
 
 A task is followed by its subtasks. Siblings are ordered the way their lines are, so there is no position field.

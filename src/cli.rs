@@ -144,32 +144,29 @@ pub fn run(store: &Store, command: Command, json: bool) -> Result<()> {
                 .with_context(|| format!("reading {}", export.display()))?;
             let imported =
                 import::parse_web_export(&content).with_context(|| export.display().to_string())?;
-            let ids: Vec<String> = imported.iter().map(|t| t.id.clone()).collect();
+            let n = imported.iter().count();
             // An empty export is more likely the wrong browser profile than
             // the wish to wipe everything with --replace.
-            if ids.is_empty() {
+            if n == 0 {
                 bail!("{} contains no tasks", export.display());
             }
             let (rows, summary) = store.update(|t| {
-                let n = ids.len();
-                let summary = if replace {
+                let (ids, summary) = if replace {
                     let old = t.iter().count();
+                    let ids: Vec<String> = imported.iter().map(|t| t.id.clone()).collect();
                     *t = imported;
-                    format!("imported {n} tasks, replacing the {old} there were")
+                    let summary = format!("imported {n} tasks, replacing the {old} there were");
+                    (ids, summary)
                 } else {
                     let parent = t.resolve(parent.as_deref().unwrap_or("/"))?;
-                    let known = ids.iter().filter(|id| t.get(id).is_some()).count();
-                    if known > 0 {
-                        bail!(
-                            "{known} of the {n} tasks are already in {}: was this export imported before?",
-                            store.path().display()
-                        );
-                    }
-                    t.append(parent.as_deref(), imported)?;
-                    match parent.as_deref().and_then(|p| t.get(p)) {
-                        Some(p) => format!("imported {n} tasks under {} {}", t.path_of(&p.id), p.title),
+                    let ids = t.append(parent.as_deref(), imported)?;
+                    let summary = match parent.as_deref().and_then(|p| t.get(p)) {
+                        Some(p) => {
+                            format!("imported {n} tasks under {} {}", t.path_of(&p.id), p.title)
+                        }
                         None => format!("imported {n} tasks"),
-                    }
+                    };
+                    (ids, summary)
                 };
                 let rows = ids.iter().map(|id| Row::new(t, id, 0)).collect();
                 Ok((rows, summary))
