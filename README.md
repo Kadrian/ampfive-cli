@@ -36,6 +36,7 @@ ampfive done PATH...  /  undone PATH...
 ampfive edit PATH TITLE
 ampfive rm PATH [-f]            # -f needed if it has subtasks
 ampfive mv PATH PARENT [--at N]
+ampfive import EXPORT [PARENT]  # tasks from the webapp, see below
 ```
 
 Paths shift when tasks are added, removed or moved, so run `ls` again after changing things.
@@ -49,6 +50,18 @@ $ ampfive ls -r --json | jq -r '.[] | select(.completed | not) | .path'
 ```
 
 Errors stay plain text on stderr, with a non-zero exit code.
+
+## Import from the webapp
+
+The webapp and the terminal version don't share data, but the webapp's tasks can be brought over: in the webapp, Backup → Export data, then
+
+```sh
+ampfive import tasks-backup-2026-12-03.json        # adds them at the top level
+ampfive import tasks-backup-2026-12-03.json 2.1    # adds them under task 2.1
+ampfive import tasks-backup-2026-12-03.json --replace
+```
+
+`--replace` drops all existing tasks first; there is no undo, so copy `main.jsonl` before if in doubt. Without it, importing the same export twice is refused instead of duplicating everything. There is no way back into the webapp.
 
 ## Storage
 

@@ -1,7 +1,9 @@
+use crate::import;
 use crate::store::{Store, Tasks};
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
 use serde::Serialize;
+use std::fs;
 use std::path::PathBuf;
 
 /// Hierarchical todo list. Run without a command to open the TUI.
@@ -68,6 +70,17 @@ pub enum Command {
         #[arg(long)]
         at: Option<usize>,
     },
+    /// Add the tasks of a webapp export (Backup → Export data)
+    Import {
+        /// The exported file, e.g. tasks-backup-2026-12-03.json
+        export: PathBuf,
+        /// Task to add them under [default: /]
+        #[arg(conflicts_with = "replace")]
+        parent: Option<String>,
+        /// Replace all existing tasks instead of adding to them
+        #[arg(long)]
+        replace: bool,
+    },
 }
 
 pub fn run(store: &Store, command: Command, json: bool) -> Result<()> {
@@ -122,6 +135,51 @@ pub fn run(store: &Store, command: Command, json: bool) -> Result<()> {
             t.move_to(&id, parent.as_deref(), at.map(|n| n - 1))?;
             Ok(vec![Row::new(t, &id, 0)])
         })?,
+        Command::Import {
+            export,
+            parent,
+            replace,
+        } => {
+            let content = fs::read_to_string(&export)
+                .with_context(|| format!("reading {}", export.display()))?;
+            let imported =
+                import::parse_web_export(&content).with_context(|| export.display().to_string())?;
+            let ids: Vec<String> = imported.iter().map(|t| t.id.clone()).collect();
+            // An empty export is more likely the wrong browser profile than
+            // the wish to wipe everything with --replace.
+            if ids.is_empty() {
+                bail!("{} contains no tasks", export.display());
+            }
+            let (rows, summary) = store.update(|t| {
+                let n = ids.len();
+                let summary = if replace {
+                    let old = t.iter().count();
+                    *t = imported;
+                    format!("imported {n} tasks, replacing the {old} there were")
+                } else {
+                    let parent = t.resolve(parent.as_deref().unwrap_or("/"))?;
+                    let known = ids.iter().filter(|id| t.get(id).is_some()).count();
+                    if known > 0 {
+                        bail!(
+                            "{known} of the {n} tasks are already in {}: was this export imported before?",
+                            store.path().display()
+                        );
+                    }
+                    t.append(parent.as_deref(), imported)?;
+                    match parent.as_deref().and_then(|p| t.get(p)) {
+                        Some(p) => format!("imported {n} tasks under {} {}", t.path_of(&p.id), p.title),
+                        None => format!("imported {n} tasks"),
+                    }
+                };
+                let rows = ids.iter().map(|id| Row::new(t, id, 0)).collect();
+                Ok((rows, summary))
+            })?;
+            if !json {
+                println!("{summary}");
+                return Ok(());
+            }
+            rows
+        }
     };
     if json {
         println!("{}", serde_json::to_string(&rows)?);

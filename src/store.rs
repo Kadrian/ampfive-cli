@@ -30,6 +30,11 @@ impl Tasks {
         self.0.iter().find(|t| t.id == id)
     }
 
+    /// All tasks in outline order.
+    pub fn iter(&self) -> impl Iterator<Item = &Task> {
+        self.0.iter()
+    }
+
     fn get_mut(&mut self, id: &str) -> Result<&mut Task> {
         self.0
             .iter_mut()
@@ -161,6 +166,25 @@ impl Tasks {
             None => self.0.len(),
         };
         self.insert_subtree(parent, idx, subtree)
+    }
+
+    /// Adds all of `other`, its top-level tasks as the last children of
+    /// `parent`.
+    pub fn append(&mut self, parent: Option<&str>, other: Tasks) -> Result<()> {
+        if let Some(p) = parent {
+            self.get_mut(p)?;
+        }
+        if let Some(dup) = other.0.iter().find(|t| self.get(&t.id).is_some()) {
+            bail!("task {} already exists", dup.id);
+        }
+        self.0.extend(other.0.into_iter().map(|mut t| {
+            if t.parent_id.is_none() {
+                t.parent_id = parent.map(str::to_string);
+            }
+            t
+        }));
+        *self = std::mem::take(self).normalized();
+        Ok(())
     }
 
     fn insert_subtree(
@@ -454,6 +478,27 @@ mod tests {
         assert_eq!(ids(&t.children(Some("a"))), ["a2", "b", "a1"]);
         assert!(t.move_to("a", Some("a2x"), None).is_err());
         assert!(t.move_to("a", Some("a"), None).is_err());
+    }
+
+    #[test]
+    fn append_under_parent_and_refuses_known_ids() {
+        let mut t = sample();
+        let other = Tasks::new(vec![
+            task("n", None),
+            task("n1", Some("n")),
+            task("m", None),
+        ]);
+        t.append(Some("b"), other.clone()).unwrap();
+        assert_eq!(ids(&t.children(Some("b"))), ["n", "m"]);
+        assert_eq!(ids(&t.children(Some("n"))), ["n1"]);
+        assert_eq!(
+            ids(&t.iter().collect::<Vec<_>>()),
+            ["a", "a1", "a2", "a2x", "b", "n", "n1", "m"]
+        );
+        let before = t.clone();
+        assert!(t.append(None, other).is_err());
+        assert_eq!(t, before);
+        assert!(t.append(Some("nope"), Tasks::default()).is_err());
     }
 
     #[test]
