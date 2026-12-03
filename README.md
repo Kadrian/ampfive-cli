@@ -78,3 +78,25 @@ ampfive import tasks-backup-2026-12-03.json --replace
 `~/.ampfive/main.jsonl` (override with `--file` or `AMPFIVE_FILE`): one task per line, `{"id","title","completed","parentId"}`, written in outline order. Order among siblings = line order. Safe to edit by hand: tasks whose parent is missing show up at the top level.
 
 Every write takes `main.jsonl.lock`, re-reads the file, applies the change and swaps in the new file atomically, so the CLI and an open TUI never overwrite each other. The TUI checks the file every 500 ms and picks up outside changes.
+
+### Using another file
+
+To keep a separate list, for example one per project, pass `--file`. The file is created on the first change. Any name works; `.jsonl` just says what is inside.
+
+Open the TUI on it:
+
+```sh
+ampfive --file work.jsonl
+```
+
+Or use it with any CLI command:
+
+```sh
+ampfive --file work.jsonl add "Write report"
+```
+
+To use it for a whole shell session without repeating the flag, set `AMPFIVE_FILE`:
+
+```sh
+export AMPFIVE_FILE=~/lists/work.jsonl
+```
