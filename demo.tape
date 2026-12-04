@@ -14,7 +14,7 @@ Set WindowBar Colorful
 Set WindowBarSize 40
 Set BorderRadius 10
 Set Margin 20
-Set MarginFill "#116666"
+Set MarginFill "#ffffff"
 Set TypingSpeed 40ms
 
 # The demo works on a throwaway task file, never on ~/.ampfive/main.jsonl.
