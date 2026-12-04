@@ -2,6 +2,8 @@
 
 Terminal version of [ampfive](https://ampfive.com), the hierarchical todo app: a TUI plus a CLI, one binary, Rust + ratatui. Independent of the webapp's data.
 
+![ampfive in the terminal: adding tasks in the TUI, breaking one down into subtasks, then listing and completing them from the CLI](demo.gif)
+
 ## Install
 
 With Homebrew, on a Mac with Apple Silicon:
