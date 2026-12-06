@@ -339,6 +339,13 @@ fn renew_ids(tasks: &mut [Task], taken: impl Fn(&str) -> bool) {
     }
 }
 
+/// `~/.ampfive`: the folder of the default task file and of the TUI's list of
+/// recent files.
+pub fn data_dir() -> Result<PathBuf> {
+    let home = std::env::var_os("HOME").context("HOME is not set")?;
+    Ok(PathBuf::from(home).join(".ampfive"))
+}
+
 pub struct Store {
     path: PathBuf,
 }
@@ -349,8 +356,7 @@ impl Store {
     }
 
     pub fn default_path() -> Result<PathBuf> {
-        let home = std::env::var_os("HOME").context("HOME is not set")?;
-        Ok(PathBuf::from(home).join(".ampfive").join("main.jsonl"))
+        Ok(data_dir()?.join("main.jsonl"))
     }
 
     pub fn path(&self) -> &Path {

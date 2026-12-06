@@ -1,5 +1,6 @@
 mod cli;
 mod import;
+mod recent;
 mod store;
 mod tui;
 
@@ -11,10 +12,9 @@ fn main() -> anyhow::Result<()> {
         Some(path) => path,
         None => store::Store::default_path()?,
     };
-    let store = store::Store::new(path);
     match cli.command {
-        Some(command) => cli::run(&store, command, cli.json),
+        Some(command) => cli::run(&store::Store::new(path), command, cli.json),
         None if cli.json => anyhow::bail!("--json needs a command, e.g. `ampfive ls --json`"),
-        None => tui::run(store),
+        None => tui::run(&path),
     }
 }

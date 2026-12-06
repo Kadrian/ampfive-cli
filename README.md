@@ -33,6 +33,7 @@ One level at a time, like the webapp. Same keys, rotated for a vertical list:
 | `Space` | toggle done |
 | `x` `Delete` | cut (asks first if it has subtasks) |
 | `p` | paste last cut task below the selection |
+| `f` | files: switch to another task file, see [below](#switching-files-in-the-tui) |
 | `?` / `q` | help / quit |
 
 The cut stack lives in memory, like in the webapp: anything still cut when you quit is gone.
@@ -109,6 +110,36 @@ To use it for a whole shell session without repeating the flag, set `AMPFIVE_FIL
 export AMPFIVE_FILE=~/lists/work.jsonl
 ```
 
+### Switching files in the TUI
+
+The TUI remembers the files it has opened. `f` lists them, the most recently opened first:
+
+```
+ampfive  recent files
+
+  1  ● website/tasks  ~/code/website/tasks.jsonl  ▣□□ 1/3
+> 2    main           ~/.ampfive/main.jsonl       ▣▣□□□ 2/5
+  3    lists/work     ~/lists/work.jsonl          □ 0/1
+```
+
+The dot marks the open file, the boxes are a file's top-level tasks. The selection starts on the file opened before this one, so `f` `Enter` flips between two files.
+
+| Key | Action |
+|---|---|
+| `j` `↓` / `k` `↑` | select next / previous |
+| `l` `→` `Enter` | open the file |
+| `1` … `9` | open the file in that row |
+| `h` `←` `Esc` | back to the open file |
+| `x` `Delete` | take the file off the list (the file itself stays) |
+
+A file gets onto the list by being opened in the TUI once, for example with `--file`; files that don't exist are left out. A file in `~/.ampfive` is listed by its name, any other one by its folder and name.
+
+Coming back to a file, you are where you left it. Cut tasks come along: cut in one file, switch, paste into another.
+
+Switching changes what this TUI shows and nothing else: `ampfive` without `--file` still opens `main.jsonl`, and so do the CLI commands. The list is `~/.ampfive/recent`, one path per line; only the TUI writes it.
+
 ### Concurrent changes
 
 Every write takes `main.jsonl.lock`, re-reads the file, applies the change and swaps in the new file atomically, so the CLI and an open TUI never overwrite each other. The TUI checks the file every 500 ms and picks up changes made elsewhere.
+
+The lock file sits next to the task file and stays there. For a task file kept in a git repository, add its `.lock` to `.gitignore`.
