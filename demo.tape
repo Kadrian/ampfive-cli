@@ -17,11 +17,9 @@ Set Margin 20
 Set MarginFill "#ffffff"
 Set TypingSpeed 40ms
 
-# The demo works on a throwaway task file, never on ~/.ampfive/main.jsonl.
-Env AMPFIVE_FILE "/tmp/ampfive-demo.jsonl"
-
+# The demo works in a throwaway home directory, never on ~/.ampfive.
 Hide
-Type 'rm -f "$AMPFIVE_FILE" "$AMPFIVE_FILE.lock" && clear' Enter
+Type 'rm -rf /tmp/ampfive-demo && mkdir /tmp/ampfive-demo && export HOME=/tmp/ampfive-demo && clear' Enter
 Sleep 500ms
 Show
 
@@ -32,24 +30,25 @@ Sleep 1.2s
 # Two top-level tasks
 Type "a" Sleep 400ms
 Type "Trip to Lisbon" Sleep 300ms Enter Sleep 400ms
-Type "Groceries" Sleep 300ms Enter Sleep 400ms
-Escape Sleep 600ms
+Type "a" Sleep 400ms
+Type "Groceries" Sleep 300ms Enter Sleep 600ms
 
 # Open the first one and break it down
 Type "k" Sleep 500ms
 Type "l" Sleep 800ms
 Type "a" Sleep 400ms
 Type "Book flights" Sleep 300ms Enter Sleep 300ms
+Type "a" Sleep 400ms
 Type "Find a place to stay" Sleep 300ms Enter Sleep 300ms
-Type "Things to see" Sleep 300ms Enter Sleep 300ms
-Escape Sleep 600ms
+Type "a" Sleep 400ms
+Type "Things to see" Sleep 300ms Enter Sleep 600ms
 
 # One level deeper
 Type "l" Sleep 800ms
 Type "a" Sleep 400ms
 Type "Tram 28" Sleep 300ms Enter Sleep 300ms
-Type "LX Factory" Sleep 300ms Enter Sleep 300ms
-Escape Sleep 800ms
+Type "a" Sleep 400ms
+Type "LX Factory" Sleep 300ms Enter Sleep 800ms
 
 # Back out, tick one off, watch the progress boxes
 Type "h" Sleep 1.2s
@@ -68,5 +67,5 @@ Type "ampfive ls 1" Sleep 400ms Enter
 Sleep 3.5s
 
 Hide
-Type 'rm -f "$AMPFIVE_FILE" "$AMPFIVE_FILE.lock"' Enter
+Type 'rm -rf /tmp/ampfive-demo' Enter
 Sleep 300ms
