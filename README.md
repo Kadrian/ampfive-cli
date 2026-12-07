@@ -28,7 +28,7 @@ One level at a time, like the webapp. Same keys, rotated for a vertical list:
 |---|---|
 | `j` `↓` / `k` `↑` | select next / previous |
 | `l` `→` `Enter` / `h` `←` | open (show subtasks) / back to parent |
-| `a` | add tasks (Enter adds and keeps the input open, Esc stops) |
+| `a` | add a task |
 | `e` | edit title |
 | `Space` | toggle done |
 | `x` `Delete` | cut (asks first if it has subtasks) |

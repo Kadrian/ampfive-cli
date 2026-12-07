@@ -18,7 +18,7 @@ const HELP: &[(&str, &str)] = &[
     ("k / ↑", "select previous"),
     ("l / → / Enter", "open: show subtasks"),
     ("h / ←", "back to parent"),
-    ("a", "add tasks (Enter adds, Esc stops)"),
+    ("a", "add a task"),
     ("e", "edit title"),
     ("Space", "toggle done"),
     ("x / Delete", "cut: delete, keep for pasting"),
@@ -229,7 +229,11 @@ impl App {
                 let (parent, title) = (self.parent.clone(), input.text.clone());
                 let added = !title.trim().is_empty()
                     && self.apply(move |t| Ok(Some(t.add(parent.as_deref(), &title)?)));
-                Mode::Add(if added { Input::default() } else { input })
+                if added {
+                    Mode::Normal
+                } else {
+                    Mode::Add(input)
+                }
             }
             Mode::Edit(id, input) if key.code == KeyCode::Enter => {
                 let title = input.text.clone();
@@ -796,14 +800,29 @@ mod tests {
     }
 
     #[test]
+    fn adding_a_task_closes_the_input() {
+        let (_tmp, mut app, ..) = app();
+        press(&mut app, "aone\n");
+        assert!(matches!(app.mode, Mode::Normal));
+        assert_eq!(titles(&app), ["one"]);
+
+        // Nothing to add: the input stays open until Esc.
+        press(&mut app, "a \n");
+        assert!(matches!(app.mode, Mode::Add(_)));
+        press(&mut app, "\x1b");
+        assert!(matches!(app.mode, Mode::Normal));
+        assert_eq!(titles(&app), ["one"]);
+    }
+
+    #[test]
     fn switches_files_and_gets_back_to_where_it_was() {
         let (_tmp, mut app, a, b) = app();
-        press(&mut app, "aone\ntwo\n\x1bla sub\n\x1b");
+        press(&mut app, "aone\natwo\nla sub\n");
         assert_eq!(titles(&app), ["sub"]);
 
         assert!(app.open(b.clone()));
         assert!(titles(&app).is_empty());
-        press(&mut app, "aother\n\x1b");
+        press(&mut app, "aother\n");
 
         // The list starts on the file opened before: Enter flips back.
         press(&mut app, "f");
@@ -824,9 +843,9 @@ mod tests {
     #[test]
     fn pastes_into_another_file_what_was_cut_in_one() {
         let (_tmp, mut app, a, b) = app();
-        press(&mut app, "aone\n\x1bla sub\n\x1bh");
+        press(&mut app, "aone\nla sub\nh");
         assert!(app.open(b.clone()));
-        press(&mut app, "aother\n\x1b");
+        press(&mut app, "aother\n");
 
         press(&mut app, "f\nxy");
         assert!(Store::new(a).load().unwrap().iter().next().is_none());
@@ -854,9 +873,9 @@ mod tests {
             "the open file can't be forgotten"
         );
 
-        press(&mut app, "haother\n\x1b");
+        press(&mut app, "haother\n");
         assert!(app.open(a.clone()));
-        press(&mut app, "aone\n\x1bf");
+        press(&mut app, "aone\nf");
         assert_eq!(listed(&app), [a.as_path(), b.as_path()]);
         // The selection is on the other file, b.
         press(&mut app, "x");
