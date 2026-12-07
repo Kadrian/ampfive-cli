@@ -71,16 +71,21 @@ impl Recent {
 
 /// `path` made absolute, with its folder resolved (symlinks, `..`), so that a
 /// file is listed once however it was spelled on the command line. The file
-/// itself need not exist, and is not followed if it is a symlink.
+/// is not followed if it is a symlink. Neither it nor its folder need to
+/// exist (`~/.ampfive` before the first task): then the nearest folder that
+/// does is resolved.
 pub fn absolute(path: &Path) -> PathBuf {
     let abs = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
-    match (
-        abs.parent().and_then(|dir| dir.canonicalize().ok()),
-        abs.file_name(),
-    ) {
-        (Some(dir), Some(name)) => dir.join(name),
-        _ => abs,
+    let mut names = Vec::new();
+    let mut dir = abs.as_path();
+    while let (Some(parent), Some(name)) = (dir.parent(), dir.file_name()) {
+        names.push(name);
+        dir = parent;
+        if let Ok(real) = dir.canonicalize() {
+            return names.iter().rev().fold(real, |path, name| path.join(name));
+        }
     }
+    abs
 }
 
 #[cfg(test)]
@@ -129,6 +134,11 @@ mod tests {
         assert_eq!(
             absolute(&real.join("sub/../new.jsonl")),
             real.join("new.jsonl")
+        );
+        // Its folder is not there either.
+        assert_eq!(
+            absolute(&real.join("sub/../new/main.jsonl")),
+            real.join("new/main.jsonl")
         );
     }
 }
